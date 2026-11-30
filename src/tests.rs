@@ -1942,6 +1942,9 @@ impl ChainInfoSource for FixedNodeCount {
     fn read(&self, id: u8, args: &[u64]) -> Option<u64> {
         match (id, args) {
             (chain_info::REGISTERED_NODE_COUNT, []) => Some(self.0),
+            // Story 7.6: a distinct value, so a program reading the wrong
+            // identifier shows.
+            (chain_info::CIRCULATING_CURRENCY, []) => Some(self.0 * 1_000),
             _ => None,
         }
     }
@@ -2004,9 +2007,31 @@ fn a_chain_info_read_with_the_wrong_argument_count_is_declined() {
     assert_eq!(bound.parent_recovery_min_emit_interval_ms(), 10_000);
 }
 
+/// Story 7.6: identifier 2 is allocated with arity 0 and reaches the bound
+/// source: `GETCHAININFO 2, 0; RET` resolves to the source's currency.
+#[test]
+fn the_circulating_currency_identifier_is_allocated_and_read() {
+    assert_eq!(chain_info::CIRCULATING_CURRENCY, 2);
+    assert_eq!(chain_info_arity(chain_info::CIRCULATING_CURRENCY), Some(0));
+    assert_eq!(chain_info_arity(3), None);
+    let program = [
+        op::GETCHAININFO,
+        chain_info::CIRCULATING_CURRENCY,
+        0,
+        op::RET,
+    ];
+    let module = loaded(&[Entry::Bytecode(
+        parameter::PARENT_RECOVERY_MIN_EMIT_INTERVAL_MS,
+        &program,
+    )]);
+    let config = module.active_configuration().expect("content is loaded");
+    let bound = config.with_chain_info(&FixedNodeCount(12));
+    assert_eq!(bound.parent_recovery_min_emit_interval_ms(), 12_000);
+}
+
 #[test]
 fn an_unallocated_chain_info_identifier_is_declined() {
-    for id in [0u8, 2, 255] {
+    for id in [0u8, 3, 255] {
         let program = [op::GETCHAININFO, id, 0, op::RET];
         let module = loaded(&[Entry::Bytecode(
             parameter::PARENT_RECOVERY_MIN_EMIT_INTERVAL_MS,

@@ -376,13 +376,17 @@ pub mod chain_info {
     /// Number of nodes registered on the active chain. Node ids are contiguous,
     /// so this is the node-id watermark plus one. Arity 0.
     pub const REGISTERED_NODE_COUNT: u8 = 1;
+    /// The circulating currency: every balance plus every available UTXO
+    /// amount inside the active-chain window, as a `u64` clamped at
+    /// `u64::MAX` (DEC-192, DEC-304, DEC-387). Arity 0.
+    pub const CIRCULATING_CURRENCY: u8 = 2;
 }
 
 /// Arity of each chain-info identifier, indexed by `id - 1`.
-const CHAIN_INFO_ARITY: [u8; 1] = [0];
+const CHAIN_INFO_ARITY: [u8; 2] = [0, 0];
 
 // One entry per allocated identifier: the table ends at the highest one.
-const _: () = assert!(CHAIN_INFO_ARITY.len() == chain_info::REGISTERED_NODE_COUNT as usize);
+const _: () = assert!(CHAIN_INFO_ARITY.len() == chain_info::CIRCULATING_CURRENCY as usize);
 
 /// The arity of chain-info `id`, or `None` if it is not allocated.
 pub fn chain_info_arity(id: u8) -> Option<u8> {

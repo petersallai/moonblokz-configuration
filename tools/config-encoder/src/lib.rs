@@ -984,6 +984,20 @@ mod tests {
         );
     }
 
+    /// Story 7.6: chain-info identifier 2 (the circulating currency) is
+    /// allocated with arity 0, so the encoder accepts it.
+    #[test]
+    fn a_program_may_read_the_circulating_currency() {
+        let module =
+            loaded("parent_recovery_min_emit_interval_ms = {\n    GETCHAININFO 2, 0\n    RET\n}\n");
+        let config = module.active_configuration().expect("handle");
+        assert_eq!(
+            config.parent_recovery_min_emit_interval_ms(),
+            10_000,
+            "encoded and accepted; unbound here, so it falls back"
+        );
+    }
+
     #[test]
     fn a_getchaininfo_naming_an_unallocated_identifier_or_wrong_arity_is_refused() {
         let error = encode(
