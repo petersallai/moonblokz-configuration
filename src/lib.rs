@@ -38,6 +38,7 @@ that runs in the blockchain, over the envelope
 */
 
 #![no_std]
+#![forbid(unsafe_code)]
 
 use core::num::NonZeroU16;
 
