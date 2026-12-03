@@ -59,7 +59,7 @@ const REFERENCE_BUILD_LIMITS: BuildLimits = BuildLimits {
     utxo_unspent_bits: 32,
     snake_chain_length_max: 500,
     max_blocks: 600,
-    block_size_max: 2016,
+    block_size_max: 2015,
     node_count_max: 1000,
     // The scheme this encoder was built for: it founds chains of that scheme only.
     signature_scheme: moonblokz_crypto::SIGNATURE_SCHEME,
@@ -1103,8 +1103,8 @@ mod tests {
 
         // The block buffer and the node capacity of the reference build: at the
         // capacity the content encodes, one above it is refused (IDs 3 and 32).
-        assert!(encode("block_size_limit = 2016\n", KEY).is_ok());
-        let error = encode("block_size_limit = 2017\n", KEY).expect_err("above the block buffer");
+        assert!(encode("block_size_limit = 2015\n", KEY).is_ok());
+        let error = encode("block_size_limit = 2016\n", KEY).expect_err("above the block buffer");
         assert!(error.message.contains("structural bound"));
         assert!(encode("max_node_count = 1000\n", KEY).is_ok());
         let error = encode("max_node_count = 1001\n", KEY).expect_err("above the node capacity");

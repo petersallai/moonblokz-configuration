@@ -19,8 +19,8 @@ path = "src/main.rs"
 # agree on one. It forwards the scheme like the libraries do (`schnorr` by default,
 # `bls-min-sig` / `bls-min-pk` with `default-features = false`), so it can found a
 # chain of each scheme (DEC-252); the block-size tier stays the reference one.
-moonblokz-configuration = { path = "../..", default-features = false, features = ["block-size-2016"] }
-moonblokz-chain-types = { path = "../../../moonblokz-chain-types", default-features = false, features = ["block-size-2016"] }
+moonblokz-configuration = { path = "../..", default-features = false, features = ["block-size-2015"] }
+moonblokz-chain-types = { path = "../../../moonblokz-chain-types", default-features = false, features = ["block-size-2015"] }
 moonblokz-crypto = { path = "../../../moonblokz-crypto-lib", default-features = false }
 moonblokz-vm-asm = { path = "../../../moonblokz-vm/tools/vm-asm", default-features = false }
 

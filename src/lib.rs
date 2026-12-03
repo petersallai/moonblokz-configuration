@@ -157,7 +157,7 @@ pub struct BuildLimits {
 ///     utxo_unspent_bits: 32,
 ///     snake_chain_length_max: 500,
 ///     max_blocks: 600,
-///     block_size_max: 2016,
+///     block_size_max: 2015,
 ///     node_count_max: 1000,
 ///     signature_scheme: 0,
 /// };
@@ -499,7 +499,7 @@ const fn spec_of_program(
 const REGISTRY: [ParameterSpec; 33] = [
     spec_of(parameter::INTER_BLOCK_INTERVAL_MS, 4, true, 60_000),
     spec_of(parameter::GRACE_PERIOD_WINDOW_MS, 4, true, 30_000),
-    spec_of(parameter::BLOCK_SIZE_LIMIT, 4, false, 2016),
+    spec_of(parameter::BLOCK_SIZE_LIMIT, 4, false, 2015),
     spec_of(parameter::MAX_BLOCK_UTXO_OUTPUT, 2, false, 32),
     spec_of(parameter::MINING_REWARD, 4, true, 0),
     spec_of(parameter::VOTE_SCALE, 2, true, 1000),
