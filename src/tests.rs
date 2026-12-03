@@ -169,7 +169,7 @@ fn empty_override_set_resolves_every_default() {
     // returned, which is what makes the Story 5.8 migration behaviour-neutral.
     assert_eq!(config.inter_block_interval_ms(), 60_000);
     assert_eq!(config.grace_period_window_ms(), 30_000);
-    assert_eq!(config.block_size_limit(), 2016);
+    assert_eq!(config.block_size_limit(), 2015);
     assert_eq!(config.max_utxo_outputs(), 32);
     assert_eq!(config.vote_scale().get(), 1000);
     // 5 → 50 by DEC-176, → 100 by DEC-343 (the protection threshold at about
@@ -761,9 +761,9 @@ fn block_size_limit_is_bounded_by_the_build_block_buffer() {
     assert!(check_bound(parameter::BLOCK_SIZE_LIMIT, u64::from(u32::MAX)).is_ok());
 
     // A build whose buffer is below the default refuses a content that leaves
-    // the limit undeclared: the chain resolves 2016, which it cannot hold.
+    // the limit undeclared: the chain resolves 2015, which it cannot hold.
     let small_buffer = BuildLimits {
-        block_size_max: 2015,
+        block_size_max: 2014,
         ..TEST_LIMITS
     };
     assert!(matches!(
@@ -1015,7 +1015,7 @@ fn an_absent_capacity_parameter_is_measured_by_its_default() {
         utxo_unspent_bits: 32,
         snake_chain_length_max: 500,
         max_blocks: 600,
-        block_size_max: 2016,
+        block_size_max: 2015,
         node_count_max: 1000,
         signature_scheme: 0,
     };
@@ -1044,7 +1044,7 @@ fn an_absent_capacity_parameter_is_measured_by_its_default() {
         utxo_unspent_bits: 31,
         snake_chain_length_max: 499,
         max_blocks: 599,
-        block_size_max: 2016,
+        block_size_max: 2015,
         node_count_max: 1000,
         signature_scheme: 0,
     };
@@ -1325,7 +1325,7 @@ fn the_block_size_limit_holds_an_evidence_fixed_part_and_one_late_entry() {
     // An absent `required_support` is measured by its default of 40.
     assert!(accept_content(content(Some(need(default_r)), None).as_slice()).is_ok());
     assert!(refused(content(Some(need(default_r) - 1), None).as_slice()));
-    // An absent limit is measured by its default of 2016, which holds the
+    // An absent limit is measured by its default of 2015, which holds the
     // default threshold under every scheme.
     let default_limit = spec(parameter::BLOCK_SIZE_LIMIT).fallback as u32;
     assert!(need(default_r) <= default_limit);

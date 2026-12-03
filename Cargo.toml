@@ -25,8 +25,8 @@ moonblokz-vm = { path = "../moonblokz-vm", default-features = false }
 # The crypto backend is forwarded to `moonblokz-chain-types` and
 # `moonblokz-crypto`. Exactly one signature scheme must be active (DEC-246);
 # the default is `schnorr`.
-default = ["schnorr", "block-size-2016"]
-block-size-2016 = ["moonblokz-chain-types/block-size-2016"]
+default = ["schnorr", "block-size-2015"]
+block-size-2015 = ["moonblokz-chain-types/block-size-2015"]
 block-size-65536 = ["moonblokz-chain-types/block-size-65536"]
 schnorr = ["moonblokz-chain-types/schnorr", "moonblokz-crypto/schnorr"]
 bls-min-sig = ["moonblokz-chain-types/bls-min-sig", "moonblokz-crypto/bls-min-sig"]
