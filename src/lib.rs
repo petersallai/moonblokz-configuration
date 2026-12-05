@@ -497,8 +497,8 @@ const fn spec_of_program(
 /// The registry, in identifier order. See [`parameter`] for the identifiers and
 /// the wire-format rules that govern them.
 const REGISTRY: [ParameterSpec; 33] = [
-    spec_of(parameter::INTER_BLOCK_INTERVAL_MS, 4, true, 60_000),
-    spec_of(parameter::GRACE_PERIOD_WINDOW_MS, 4, true, 30_000),
+    spec_of(parameter::INTER_BLOCK_INTERVAL_MS, 4, true, 900_000),
+    spec_of(parameter::GRACE_PERIOD_WINDOW_MS, 4, true, 240_000),
     spec_of(parameter::BLOCK_SIZE_LIMIT, 4, false, 2015),
     spec_of(parameter::MAX_BLOCK_UTXO_OUTPUT, 2, false, 32),
     spec_of(parameter::MINING_REWARD, 4, true, 0),
