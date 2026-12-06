@@ -165,10 +165,11 @@ fn empty_override_set_resolves_every_default() {
         .active_configuration()
         .expect("content is loaded, so a handle is available");
 
-    // Blockchain parameters. These are the values the retired `FixedChainConfig`
-    // returned, which is what makes the Story 5.8 migration behaviour-neutral.
-    assert_eq!(config.inter_block_interval_ms(), 60_000);
-    assert_eq!(config.grace_period_window_ms(), 30_000);
+    // Blockchain parameters. IDs 1 / 2 follow the specification (DEC-183,
+    // DEC-186), moved from 60 000 / 30 000 by Story 8.3, their first reader
+    // (DEC-411).
+    assert_eq!(config.inter_block_interval_ms(), 900_000);
+    assert_eq!(config.grace_period_window_ms(), 240_000);
     assert_eq!(config.block_size_limit(), 2015);
     assert_eq!(config.max_utxo_outputs(), 32);
     assert_eq!(config.vote_scale().get(), 1000);
@@ -248,7 +249,7 @@ fn literal_override_wins_over_the_default() {
 
     assert_eq!(config.inter_block_interval_ms(), 45_000);
     // An untouched parameter still resolves to its default.
-    assert_eq!(config.grace_period_window_ms(), 30_000);
+    assert_eq!(config.grace_period_window_ms(), 240_000);
 }
 
 #[test]
@@ -295,7 +296,7 @@ fn nested_resolution_sees_the_referenced_parameter_default() {
     let module = loaded(&[Entry::Bytecode(parameter::GRACE_PERIOD_WINDOW_MS, &program)]);
     let config = module.active_configuration().expect("handle");
 
-    assert_eq!(config.grace_period_window_ms(), 60_000);
+    assert_eq!(config.grace_period_window_ms(), 900_000);
 }
 
 #[test]
@@ -474,10 +475,10 @@ fn a_self_referential_program_resolves_to_the_default_it_cannot_reach() {
     let module = loaded(&[Entry::Bytecode(parameter::GRACE_PERIOD_WINDOW_MS, &program)]);
     let config = module.active_configuration().expect("handle");
 
-    assert_eq!(config.grace_period_window_ms(), 30_000);
+    assert_eq!(config.grace_period_window_ms(), 240_000);
     // Deterministic, which is what makes it safe: the depth limit and the fuel
     // budget are both chain-fixed, so every node reaches the same value.
-    assert_eq!(config.grace_period_window_ms(), 30_000);
+    assert_eq!(config.grace_period_window_ms(), 240_000);
 }
 
 #[test]
@@ -491,8 +492,8 @@ fn a_two_parameter_cycle_terminates_the_same_way() {
     let config = module.active_configuration().expect("handle");
 
     // Each side bottoms out on the other's default once the nesting limit bites.
-    assert_eq!(config.inter_block_interval_ms(), 30_000);
-    assert_eq!(config.grace_period_window_ms(), 60_000);
+    assert_eq!(config.inter_block_interval_ms(), 240_000);
+    assert_eq!(config.grace_period_window_ms(), 900_000);
 }
 
 // ---------------------------------------------------------------------------

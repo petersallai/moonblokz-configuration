@@ -826,7 +826,7 @@ mod tests {
     fn an_empty_input_encodes_the_empty_override_set() {
         let module = loaded("# nothing overridden\n");
         let config = module.active_configuration().expect("handle");
-        assert_eq!(config.inter_block_interval_ms(), 60_000);
+        assert_eq!(config.inter_block_interval_ms(), 900_000);
     }
 
     #[test]
