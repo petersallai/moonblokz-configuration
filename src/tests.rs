@@ -2112,3 +2112,98 @@ fn a_chain_info_value_violating_its_bound_falls_to_the_next_tier() {
         "in bounds, the computed value is used"
     );
 }
+
+/// §6 check 22 (DEC-462): the minimum interval between two same-kind emissions
+/// by one node may not be zero — a zero ID 9 or ID 22 makes the scheduling pull
+/// call back at once after every emission, and a zero ID 8 or ID 27 would be
+/// safe only through another mechanism. IDs 1, 2 and 31 keep accepting zero
+/// (DEC-411).
+const REPEAT_INTERVAL_IDS: [u8; 4] = [
+    parameter::PARENT_RECOVERY_PER_HEAD_RETRY_INTERVAL_MS,
+    parameter::PARENT_RECOVERY_MIN_EMIT_INTERVAL_MS,
+    parameter::MEMPOOL_REPLENISHMENT_INTERVAL_MS,
+    parameter::DEVIATION_REPLAY_INSERTION_DELAY_MS,
+];
+
+#[test]
+fn a_repeat_interval_may_not_be_zero() {
+    for id in REPEAT_INTERVAL_IDS {
+        let one = frame(&[Entry::Literal(id, &1u32.to_le_bytes())]);
+        assert!(accept_content(one.as_slice()).is_ok(), "ID {id} accepts 1");
+
+        let zero = frame(&[Entry::Literal(id, &0u32.to_le_bytes())]);
+        assert!(
+            matches!(
+                accept_content(zero.as_slice()),
+                Err(ChainConfigError::BoundViolation(refused)) if refused == id
+            ),
+            "ID {id} refuses 0"
+        );
+    }
+}
+
+#[test]
+fn a_computed_zero_repeat_interval_falls_back_to_its_default() {
+    let zero = push_u8_program(0);
+    for id in REPEAT_INTERVAL_IDS {
+        let payload = frame(&[Entry::Bytecode(id, &zero)]);
+        assert!(accept_content(payload.as_slice()).is_ok(), "ID {id}");
+    }
+    let resolved = |id| {
+        let module = loaded(&[Entry::Bytecode(id, &zero)]);
+        let configuration = module.active_configuration().expect("handle");
+        match id {
+            parameter::PARENT_RECOVERY_PER_HEAD_RETRY_INTERVAL_MS => {
+                configuration.parent_recovery_per_head_retry_interval_ms()
+            }
+            parameter::PARENT_RECOVERY_MIN_EMIT_INTERVAL_MS => {
+                configuration.parent_recovery_min_emit_interval_ms()
+            }
+            parameter::MEMPOOL_REPLENISHMENT_INTERVAL_MS => {
+                configuration.mempool_replenishment_interval_ms()
+            }
+            _ => configuration.deviation_replay_insertion_delay_ms(),
+        }
+    };
+    assert_eq!(
+        resolved(parameter::PARENT_RECOVERY_PER_HEAD_RETRY_INTERVAL_MS),
+        120_000
+    );
+    assert_eq!(
+        resolved(parameter::PARENT_RECOVERY_MIN_EMIT_INTERVAL_MS),
+        10_000
+    );
+    assert_eq!(
+        resolved(parameter::MEMPOOL_REPLENISHMENT_INTERVAL_MS),
+        500_000
+    );
+    assert_eq!(
+        resolved(parameter::DEVIATION_REPLAY_INSERTION_DELAY_MS),
+        300_000
+    );
+
+    // A computed non-zero value is used.
+    let module = loaded(&[Entry::Bytecode(
+        parameter::MEMPOOL_REPLENISHMENT_INTERVAL_MS,
+        &push_u8_program(7),
+    )]);
+    assert_eq!(
+        module
+            .active_configuration()
+            .expect("handle")
+            .mempool_replenishment_interval_ms(),
+        7
+    );
+}
+
+#[test]
+fn the_one_time_waits_still_accept_zero() {
+    for id in [
+        parameter::INTER_BLOCK_INTERVAL_MS,
+        parameter::GRACE_PERIOD_WINDOW_MS,
+        parameter::GRACE_PERIOD_STEP_MS,
+    ] {
+        let zero = frame(&[Entry::Literal(id, &0u32.to_le_bytes())]);
+        assert!(accept_content(zero.as_slice()).is_ok(), "ID {id} accepts 0");
+    }
+}

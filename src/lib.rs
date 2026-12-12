@@ -1792,6 +1792,15 @@ fn check_bound(id: u8, declared: u64) -> Result<(), ChainConfigError> {
         // resolves to its default with no diagnostic anywhere; unbounded above, a
         // single content could hold the core for as long as it asked.
         parameter::VM_FUEL_LIMIT => declared >= 1 && declared <= VM_FUEL_LIMIT_MAX as u64,
+        // §6 check 22 (DEC-462): the minimum interval between two same-kind
+        // emissions by one node. At zero ID 9 or ID 22 makes the scheduling pull
+        // call back at once after every emission (FR46, NFR3); ID 8 or ID 27
+        // would be safe only through another mechanism. IDs 1, 2 and 31 are waits
+        // before a one-time event and keep accepting zero (DEC-411).
+        parameter::PARENT_RECOVERY_PER_HEAD_RETRY_INTERVAL_MS
+        | parameter::PARENT_RECOVERY_MIN_EMIT_INTERVAL_MS
+        | parameter::MEMPOOL_REPLENISHMENT_INTERVAL_MS
+        | parameter::DEVIATION_REPLAY_INSERTION_DELAY_MS => declared >= 1,
         _ => true,
     };
 
