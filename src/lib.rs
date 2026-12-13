@@ -1889,14 +1889,17 @@ fn check_window_horizon(w: u64, h: u64, limits: BuildLimits) -> Result<(), Chain
 /// Without the fixed part a deviation on this chain could never be approved;
 /// without the entry the originally-top node, the late list's first entry
 /// (DEC-344), would go unpenalised; without the fact block's room no twin
-/// conflict could be recorded or its round approved (FR71). An evidence carries exactly `r_eff ≤
-/// r` signers over `m ≤ 2·r − 1` members (DEC-347) and its fixed part grows
-/// with both, so every evidence has that room. `HEADER_SIZE` and the aggregate
-/// size are the build's scheme's, the same on every node by check 19.
+/// conflict could be recorded or its round approved (FR71). An evidence
+/// carries exactly `r_eff ≤ r` signers over `m ≤ 2·r − 1` members (DEC-347)
+/// and its fixed part grows with both, so every evidence has that room; a
+/// fact block's size grows with `m`, so every fact block has it too.
+/// `HEADER_SIZE` and the aggregate size are the build's scheme's, the same on
+/// every node by check 19.
 ///
 /// Acceptance-only: it spans two literal-only parameters, like check 16. The
 /// caller guarantees `1 ≤ r ≤ MAX_AGGREGATED_SIGNATURES` (checks 2 and 3). A
-/// violation names the block size limit, the parameter too small for the evidence.
+/// violation names the block size limit, the parameter too small for the
+/// evidence or the fact block.
 fn check_evidence_room(block_size_limit: u64, r: u64) -> Result<(), ChainConfigError> {
     let r = r as usize;
     let evidence = HEADER_SIZE + approval_fixed_size(2 * r - 1, r) + APPROVAL_LATE_ENTRY_SIZE;
