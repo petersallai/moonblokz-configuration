@@ -352,7 +352,7 @@ pub mod parameter {
     pub const VERIFICATION_HORIZON: u8 = 30;
     /// FR47 grace-period step, milliseconds: the interval between later grace
     /// expiries (DEC-203). Registered by Story 6.15 so the registry stays dense;
-    /// its accessor arrives with Story 8.5.
+    /// read since Story 8.5. `0` is accepted (DEC-411).
     pub const GRACE_PERIOD_STEP_MS: u8 = 31;
     /// The network's node cap (DEC-228): registered node ids are below it, and a
     /// registration or balance block beyond it is exact evidence. Bounded by the
@@ -1118,6 +1118,13 @@ impl<'a> ActiveConfig<'a> {
     /// FR47 grace-period window length, milliseconds.
     pub fn grace_period_window_ms(&self) -> u32 {
         narrow_u32(self.resolve(parameter::GRACE_PERIOD_WINDOW_MS))
+    }
+
+    /// FR47 grace-period step, milliseconds: the interval between later grace
+    /// expiries and between twin retries (DEC-203, DEC-490). `0` admits every
+    /// remaining rank at once (DEC-411).
+    pub fn grace_period_step_ms(&self) -> u32 {
+        narrow_u32(self.resolve(parameter::GRACE_PERIOD_STEP_MS))
     }
 
     /// The chain's block-size limit (a consensus rule), at most the caller's

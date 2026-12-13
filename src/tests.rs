@@ -170,6 +170,8 @@ fn empty_override_set_resolves_every_default() {
     // (DEC-411).
     assert_eq!(config.inter_block_interval_ms(), 900_000);
     assert_eq!(config.grace_period_window_ms(), 240_000);
+    // ID 31 (DEC-203), read since Story 8.5.
+    assert_eq!(config.grace_period_step_ms(), 900_000);
     assert_eq!(config.block_size_limit(), 2015);
     assert_eq!(config.max_utxo_outputs(), 32);
     assert_eq!(config.vote_scale().get(), 1000);
@@ -1162,7 +1164,8 @@ fn max_node_count_is_bounded_by_the_build_node_capacity() {
 }
 
 /// ID 31 `grace_period_step_ms` is registered as a data row (Story 6.15) so
-/// the registry stays dense; it takes a literal and a program like ID 2.
+/// the registry stays dense; it takes a literal and a program like ID 2, and
+/// its accessor (Story 8.5) resolves both; `0` is accepted (DEC-411).
 #[test]
 fn grace_period_step_is_registered_and_accepts_both_forms() {
     let literal = frame(&[Entry::Literal(
@@ -1175,6 +1178,40 @@ fn grace_period_step_is_registered_and_accepts_both_forms() {
         &PUSH_41_PROGRAM,
     )]);
     assert!(accept_content(program.as_slice()).is_ok());
+    let zero = frame(&[Entry::Literal(
+        parameter::GRACE_PERIOD_STEP_MS,
+        &0u32.to_le_bytes(),
+    )]);
+    assert!(accept_content(zero.as_slice()).is_ok());
+
+    let resolved = |entries: &[Entry]| {
+        let module = loaded(entries);
+        module
+            .active_configuration()
+            .expect("content is loaded, so a handle is available")
+            .grace_period_step_ms()
+    };
+    assert_eq!(
+        resolved(&[Entry::Literal(
+            parameter::GRACE_PERIOD_STEP_MS,
+            &600_000u32.to_le_bytes(),
+        )]),
+        600_000
+    );
+    assert_eq!(
+        resolved(&[Entry::Bytecode(
+            parameter::GRACE_PERIOD_STEP_MS,
+            &PUSH_41_PROGRAM,
+        )]),
+        41
+    );
+    assert_eq!(
+        resolved(&[Entry::Literal(
+            parameter::GRACE_PERIOD_STEP_MS,
+            &0u32.to_le_bytes(),
+        )]),
+        0
+    );
 }
 
 #[test]
