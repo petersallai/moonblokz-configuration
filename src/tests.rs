@@ -1276,11 +1276,13 @@ fn the_horizon_divides_the_window_and_is_at_least_three() {
 }
 
 #[test]
-fn the_block_size_limit_holds_an_evidence_fixed_part_and_one_late_entry() {
-    // §6 check 20 (DEC-257, DEC-345): `block_size_limit ≥ HEADER_SIZE +
+fn the_block_size_limit_holds_an_evidence_fixed_part_one_late_entry_and_a_fact_block() {
+    // §6 check 20 (DEC-257, DEC-345, DEC-482): `block_size_limit ≥ HEADER_SIZE +
     // approval_fixed_size(2·r − 1, r) + APPROVAL_LATE_ENTRY_SIZE` — the fixed
     // part and room for the late list's first entry, the originally-top node
-    // (DEC-344) — measured on declared-or-default values.
+    // (DEC-344) — and `≥ HEADER_SIZE + twin_fact_size(2·r − 1)`, a round-opening
+    // twin fact block naming a full subgroup; measured on declared-or-default
+    // values.
     let refused = |payload: &[u8]| {
         matches!(
             accept_content(payload),
@@ -1289,9 +1291,21 @@ fn the_block_size_limit_holds_an_evidence_fixed_part_and_one_late_entry() {
             ))
         )
     };
-    let need = |r: usize| {
+    let evidence = |r: usize| {
         (HEADER_SIZE + approval_fixed_size(2 * r - 1, r) + APPROVAL_LATE_ENTRY_SIZE) as u32
     };
+    let fact = |r: usize| (HEADER_SIZE + twin_fact_size(2 * r - 1)) as u32;
+    let need = |r: usize| evidence(r).max(fact(r));
+    // Which term binds, per scheme (DEC-482): the fact block on every BLS
+    // chain; under Schnorr only at `r ≤ 4`, where its 32 B per signer have not
+    // yet outgrown the fact block's 4 B per member and its proof header.
+    for r in [1usize, 2, 4, 5, 40, MAX_AGGREGATED_SIGNATURES] {
+        let fact_binds = fact(r) > evidence(r);
+        #[cfg(feature = "schnorr")]
+        assert_eq!(fact_binds, r <= 4, "r = {r}");
+        #[cfg(not(feature = "schnorr"))]
+        assert!(fact_binds, "r = {r}");
+    }
     let content = |limit: Option<u32>, r: Option<u8>| {
         let limit = limit.map(u32::to_le_bytes);
         let r = r.map(|r| [r]);
