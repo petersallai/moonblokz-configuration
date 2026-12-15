@@ -174,6 +174,15 @@ pub const fn limits_are_expressible(limits: BuildLimits) -> bool {
         && ceiling_fits(parameter::MAX_NODE_COUNT, limits.node_count_max as u64)
 }
 
+/// The spacing `K` of the FR48 clean slots under the verification horizon
+/// `h`: a block at `s ≡ K − 1 (mod K)` must be clean (DEC-265, DEC-502).
+/// `K = ⌊h/2⌋` from `h = 6`, so a run's replays stop within `K` positions
+/// and a twin fact block it delays still opens its round (`K ≤ h − 3`);
+/// below it the halved spacing would put block #1 on a slot, so `K = h`.
+pub const fn clean_slot_spacing(h: u32) -> u32 {
+    if h >= 6 { h / 2 } else { h }
+}
+
 /// Whether a value one above `ceiling` is representable in `id`'s declared width.
 const fn ceiling_fits(id: u8, ceiling: u64) -> bool {
     // Widths are asserted `1..=8` below, so the shift cannot overflow.
@@ -1867,19 +1876,25 @@ fn check_build_limit(id: u8, declared: u64, limits: BuildLimits) -> Result<(), C
 ///   ancestor one block below the window, which the in-place walk cannot take.
 /// - **16, `w + 2·h ≤ max_blocks`:** the window, the horizon and one competing
 ///   branch of depth `h` must fit the caller's block storage.
-/// - **21, `h ≥ 3` and `w mod h == 0` (D8, DEC-265):** the clean-slot rule
-///   (every block at `s ≡ h − 1 (mod h)` is clean) needs the block a slot drops,
-///   `s − w`, to be a slot itself, and genesis off the slots: block #1 is the
-///   chain-config block (FR54), never clean, and at `h = 2` it would be a slot
-///   (at `h = 1` every position would). Check 14 (`h ≥ 1`) has already run, so
-///   the modulus is never by zero.
+/// - **21, `h ≥ 3` and `w mod K == 0`, `K` = [`clean_slot_spacing`]`(h)`
+///   (D8, DEC-265, DEC-502):** the clean-slot rule (every block at
+///   `s ≡ K − 1 (mod K)` is clean) needs the block a slot drops, `s − w`, to
+///   be a slot itself, and genesis off the slots: block #1 is the chain-config
+///   block (FR54), never clean, and at `K = 2` it would be a slot (at `K = 1`
+///   every position would); `K ≥ 3` whenever `h ≥ 3`. Check 14 (`h ≥ 1`) has
+///   already run, and check 16 bounds `h` by the build's block storage, so
+///   `K` is computed in `u32` and the modulus is never by zero.
 ///
 /// Acceptance-only, like [`check_build_limit`]: check 16 measures the caller's
 /// build, and the resolution guard has no `BuildLimits` to reach it with. Both
 /// parameters are literal-only, so the values here are the ones the chain
 /// resolves. A violation names the horizon, the parameter all three constrain.
 fn check_window_horizon(w: u64, h: u64, limits: BuildLimits) -> Result<(), ChainConfigError> {
-    if h < w && h >= 3 && w.is_multiple_of(h) && w + 2 * h <= limits.max_blocks as u64 {
+    if h < w
+        && h >= 3
+        && w + 2 * h <= limits.max_blocks as u64
+        && w.is_multiple_of(u64::from(clean_slot_spacing(h as u32)))
+    {
         Ok(())
     } else {
         Err(ChainConfigError::BoundViolation(

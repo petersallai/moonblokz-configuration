@@ -1257,7 +1257,7 @@ fn verification_horizon_is_bounded_by_the_window_and_the_block_storage() {
     let over_capacity = declared(Some(400), Some(200));
     assert!(refused(over_capacity.as_slice(), TEST_LIMITS));
     assert!(refused(at_capacity.as_slice(), one_short));
-    assert!(super::accept_content(declared(Some(396), Some(99)).as_slice(), one_short).is_ok());
+    assert!(super::accept_content(declared(Some(392), Some(98)).as_slice(), one_short).is_ok());
 
     // Four bytes wide (DEC-227): a window above `u16` is accepted when the
     // build holds it, and read back unchanged.
@@ -1284,8 +1284,9 @@ fn verification_horizon_is_bounded_by_the_window_and_the_block_storage() {
 }
 
 #[test]
-fn the_horizon_divides_the_window_and_is_at_least_three() {
-    // §6 check 21 (D8, DEC-265): the clean-slot rule needs `H ≥ 3` and `H | W`.
+fn the_slot_spacing_divides_the_window_and_the_horizon_is_at_least_three() {
+    // §6 check 21 (D8, DEC-265, DEC-502): the clean-slot rule needs `H ≥ 3`
+    // and `K | W`, `K = clean_slot_spacing(H)`.
     let refused = |payload: &[u8]| {
         matches!(
             accept_content(payload),
@@ -1295,7 +1296,7 @@ fn the_horizon_divides_the_window_and_is_at_least_three() {
         )
     };
     let declared = window_and_horizon;
-    // The defaults divide (500 mod 50 = 0), declared or absent.
+    // The defaults divide (`K = 25`, 500 mod 25 = 0), declared or absent.
     assert!(accept_content(frame(&[]).as_slice()).is_ok());
     assert!(accept_content(declared(Some(500), Some(50)).as_slice()).is_ok());
     assert!(accept_content(declared(Some(500), None).as_slice()).is_ok());
@@ -1310,6 +1311,36 @@ fn the_horizon_divides_the_window_and_is_at_least_three() {
     assert!(refused(declared(Some(12), Some(1)).as_slice()));
     assert!(refused(declared(Some(12), Some(2)).as_slice()));
     assert!(accept_content(declared(Some(12), Some(3)).as_slice()).is_ok());
+    // From `H = 6` the spacing is `⌊H/2⌋` (DEC-502): `K` must divide `W`,
+    // `H` need not. `H = 40` (`K = 20`) and `H = 7` (`K = 3`) divide neither
+    // window's `H` multiple yet are accepted; `H = 6` on `W = 14` (`K = 3`)
+    // is refused.
+    assert!(accept_content(declared(Some(500), Some(40)).as_slice()).is_ok());
+    assert!(accept_content(declared(Some(12), Some(7)).as_slice()).is_ok());
+    assert!(refused(declared(Some(14), Some(6)).as_slice()));
+}
+
+#[test]
+fn the_slot_spacing_halves_the_horizon_from_six() {
+    // DEC-502: `K = H` below 6, where `⌊H/2⌋ ≤ 2` would put block #1 on a
+    // slot; `⌊H/2⌋` from 6, where `K ≤ H − 3` lets a delayed fact block open
+    // its round.
+    for (h, k) in [
+        (3, 3),
+        (4, 4),
+        (5, 5),
+        (6, 3),
+        (7, 3),
+        (8, 4),
+        (50, 25),
+        (51, 25),
+    ] {
+        assert_eq!(clean_slot_spacing(h), k, "H = {h}");
+    }
+    for h in 6..=200 {
+        let k = clean_slot_spacing(h);
+        assert!(k >= 3 && k <= h - 3, "H = {h}");
+    }
 }
 
 #[test]
