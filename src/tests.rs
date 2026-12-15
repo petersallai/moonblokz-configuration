@@ -1322,9 +1322,9 @@ fn the_slot_spacing_divides_the_window_and_the_horizon_is_at_least_three() {
 
 #[test]
 fn the_slot_spacing_halves_the_horizon_from_six() {
-    // DEC-502: `K = H` below 6, where `⌊H/2⌋ ≤ 2` would put block #1 on a
-    // slot; `⌊H/2⌋` from 6, where `K ≤ H − 3` lets a delayed fact block open
-    // its round.
+    // DEC-502, DEC-506: `K = H` below 6, where `⌊H/2⌋ ≤ 2` would put block #1
+    // on a slot; `⌊H/2⌋` from 6, where `K ≤ H − 3` lets a fact block one full
+    // run delays still land within `s + H`.
     for (h, k) in [
         (3, 3),
         (4, 4),
@@ -1361,20 +1361,20 @@ fn the_block_size_limit_holds_an_evidence_fixed_part_one_late_entry_and_a_fact_b
     let evidence = |r: usize| {
         (HEADER_SIZE + approval_fixed_size(2 * r - 1, r) + APPROVAL_LATE_ENTRY_SIZE) as u32
     };
-    let fact = |_r: usize| (HEADER_SIZE + TWIN_FACT_SIZE) as u32;
-    let need = |r: usize| evidence(r).max(fact(r));
+    let fact = (HEADER_SIZE + TWIN_FACT_SIZE) as u32;
+    let need = |r: usize| evidence(r).max(fact);
     // Which term binds, per scheme (DEC-507): the fact block (280 / 248 /
     // 344 B) on every BLS chain; under Schnorr only at `r ≤ 3`, where the
     // evidence's 32 B per signer have not yet outgrown its proof header
     // (evidence 276 B at `r = 3`, 308 B at `r = 4`).
     #[cfg(feature = "schnorr")]
-    assert_eq!((fact(1), evidence(3), evidence(4)), (280, 276, 308));
+    assert_eq!((fact, evidence(3), evidence(4)), (280, 276, 308));
     #[cfg(feature = "bls-min-sig")]
-    assert_eq!(fact(1), 248);
+    assert_eq!(fact, 248);
     #[cfg(feature = "bls-min-pk")]
-    assert_eq!(fact(1), 344);
+    assert_eq!(fact, 344);
     for r in [1usize, 3, 4, 40, MAX_AGGREGATED_SIGNATURES] {
-        let fact_binds = fact(r) > evidence(r);
+        let fact_binds = fact > evidence(r);
         #[cfg(feature = "schnorr")]
         assert_eq!(fact_binds, r <= 3, "r = {r}");
         #[cfg(not(feature = "schnorr"))]

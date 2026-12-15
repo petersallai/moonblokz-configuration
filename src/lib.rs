@@ -179,7 +179,8 @@ pub const fn limits_are_expressible(limits: BuildLimits) -> bool {
 /// `K = ⌊h/2⌋` from `h = 6`, so a run's replays stop within `K` positions
 /// and a twin fact block one full run delays still lands while its producer
 /// holds the other twin, `s + K + 2 ≤ s + h` (FR58, DEC-506); below it the
-/// halved spacing would put block #1 on a slot, so `K = h`.
+/// halved spacing would put block #1 on a slot, so `K = h`, and such a
+/// delayed fact block can miss the horizon (DEC-506's residual).
 pub const fn clean_slot_spacing(h: u32) -> u32 {
     if h >= 6 { h / 2 } else { h }
 }
