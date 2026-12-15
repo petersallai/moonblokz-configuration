@@ -1110,10 +1110,10 @@ mod tests {
         let error = encode("max_node_count = 1001\n", KEY).expect_err("above the node capacity");
         assert!(error.message.contains("structural bound"));
 
-        // §6 check 20's fact-block room (DEC-482): at `required_support = 1`
-        // the round-opening fact block naming one member binds on every
-        // scheme; the encoder gives acceptance's verdict at the boundary.
-        let floor = moonblokz_chain_types::HEADER_SIZE + moonblokz_chain_types::twin_fact_size(1);
+        // §6 check 20's fact-block room (DEC-507): at `required_support = 1`
+        // the twin fact block binds on every scheme; the encoder gives
+        // acceptance's verdict at the boundary.
+        let floor = moonblokz_chain_types::HEADER_SIZE + moonblokz_chain_types::TWIN_FACT_SIZE;
         assert!(
             encode(
                 &format!("required_support = 1\nblock_size_limit = {floor}\n"),
@@ -1125,7 +1125,7 @@ mod tests {
             &format!("required_support = 1\nblock_size_limit = {}\n", floor - 1),
             KEY,
         )
-        .expect_err("no room for a round-opening fact block");
+        .expect_err("no room for a twin fact block");
         assert_eq!(error.line, 0);
 
         // Reading another parameter is legitimate and must still encode.
