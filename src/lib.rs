@@ -44,7 +44,7 @@ use core::num::NonZeroU16;
 
 use moonblokz_chain_types::{
     APPROVAL_LATE_ENTRY_SIZE, ChainConfigBlockPayloadView, ConfigValueView, HEADER_SIZE,
-    MAX_PAYLOAD_SIZE, approval_fixed_size, twin_fact_size,
+    MAX_PAYLOAD_SIZE, TWIN_FACT_SIZE, approval_fixed_size,
 };
 use moonblokz_crypto::MAX_AGGREGATED_SIGNATURES;
 use moonblokz_vm::{Fuel, HOST_READ_CHAIN_INFO, HOST_RESOLVE_CONFIG, Vm, VmHost, VmOutcome};
@@ -177,8 +177,10 @@ pub const fn limits_are_expressible(limits: BuildLimits) -> bool {
 /// The spacing `K` of the FR48 clean slots under the verification horizon
 /// `h`: a block at `s ≡ K − 1 (mod K)` must be clean (DEC-265, DEC-502).
 /// `K = ⌊h/2⌋` from `h = 6`, so a run's replays stop within `K` positions
-/// and a twin fact block it delays still opens its round (`K ≤ h − 3`);
-/// below it the halved spacing would put block #1 on a slot, so `K = h`.
+/// and a twin fact block one full run delays still lands while its producer
+/// holds the other twin, `s + K + 2 ≤ s + h` (FR58, DEC-506); below it the
+/// halved spacing would put block #1 on a slot, so `K = h`, and such a
+/// delayed fact block can miss the horizon (DEC-506's residual).
 pub const fn clean_slot_spacing(h: u32) -> u32 {
     if h >= 6 { h / 2 } else { h }
 }
@@ -1130,7 +1132,7 @@ impl<'a> ActiveConfig<'a> {
     }
 
     /// FR47 grace-period step, milliseconds: the interval between later grace
-    /// expiries and between twin retries (DEC-203, DEC-490). `0` admits every
+    /// expiries (DEC-203). `0` admits every
     /// remaining rank at once (DEC-411).
     pub fn grace_period_step_ms(&self) -> u32 {
         narrow_u32(self.resolve(parameter::GRACE_PERIOD_STEP_MS))
@@ -1696,7 +1698,7 @@ pub fn accept_content(payload: &[u8], limits: BuildLimits) -> Result<usize, Chai
         limits,
     )?;
 
-    // §6 check 20 (DEC-257, DEC-345, DEC-482). Both parameters are literal-only. `required_support`
+    // §6 check 20 (DEC-257, DEC-345, DEC-507). Both parameters are literal-only. `required_support`
     // passed check 2 (`≥ 1`) and check 3 (`≤ MAX_AGGREGATED_SIGNATURES`) in pass
     // 2 above, declared or by its default, so `2·r − 1` cannot underflow here:
     // keep this check after pass 2.
@@ -1903,18 +1905,17 @@ fn check_window_horizon(w: u64, h: u64, limits: BuildLimits) -> Result<(), Chain
     }
 }
 
-/// §6 check 20 (DEC-257, DEC-345, DEC-482) on the resolved `block_size_limit`
+/// §6 check 20 (DEC-257, DEC-345, DEC-507) on the resolved `block_size_limit`
 /// and `required_support` `r`: the approval evidence's fixed part for a full
 /// subgroup (`m = 2·r − 1`, `r` signers) and one late-node entry must fit a
-/// block, and so must a round-opening twin fact block naming a full subgroup
-/// (`twin_fact_size(2·r − 1)`, which also covers the penalty-only form).
-/// Without the fixed part a deviation on this chain could never be approved;
-/// without the entry the originally-top node, the late list's first entry
-/// (DEC-344), would go unpenalised; without the fact block's room no twin
-/// conflict could be recorded or its round approved (FR71). An evidence
-/// carries exactly `r_eff ≤ r` signers over `m ≤ 2·r − 1` members (DEC-347)
-/// and its fixed part grows with both, so every evidence has that room; a
-/// fact block's size grows with `m`, so every fact block has it too.
+/// block, and so must a twin fact block (`TWIN_FACT_SIZE`, fixed). Without the
+/// fixed part a deviation on this chain could never be approved; without the
+/// entry the originally-top node, the late list's first entry (DEC-344),
+/// would go unpenalised; without the fact block's room no twin conflict could
+/// be recorded or penalised (FR71, FR72). An evidence carries exactly
+/// `r_eff ≤ r` signers over `m ≤ 2·r − 1` members (DEC-347) and its fixed
+/// part grows with both, so every evidence has that room. The fact term binds
+/// under Schnorr at `r ≤ 3` and on every BLS chain at every `r`.
 /// `HEADER_SIZE` and the aggregate size are the build's scheme's, the same on
 /// every node by check 19.
 ///
@@ -1925,7 +1926,7 @@ fn check_window_horizon(w: u64, h: u64, limits: BuildLimits) -> Result<(), Chain
 fn check_evidence_room(block_size_limit: u64, r: u64) -> Result<(), ChainConfigError> {
     let r = r as usize;
     let evidence = HEADER_SIZE + approval_fixed_size(2 * r - 1, r) + APPROVAL_LATE_ENTRY_SIZE;
-    let fact = HEADER_SIZE + twin_fact_size(2 * r - 1);
+    let fact = HEADER_SIZE + TWIN_FACT_SIZE;
     if block_size_limit >= evidence.max(fact) as u64 {
         Ok(())
     } else {
