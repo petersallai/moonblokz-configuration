@@ -81,10 +81,13 @@ use moonblokz_vm::{Fuel, HOST_READ_CHAIN_INFO, HOST_RESOLVE_CONFIG, Vm, VmHost, 
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(Debug))]
 pub struct BuildLimits {
-    /// Per-block UTXO spent-bit width of the local build.
+    /// Per-block UTXO-output capacity of the local build: its spent-bit width,
+    /// capped at 255, the most outputs one complex transaction (FR51's
+    /// carry-forward) holds (DEC-552).
     ///
     /// A chain declaring `max_block_utxo_output` above this cannot be represented
-    /// by the local node's cache, so the acceptance pass rejects it (FR8).
+    /// by the local node's cache, or its carry-forwards could not be built, so
+    /// the acceptance pass rejects it (FR8).
     pub utxo_unspent_bits: u16,
 
     /// Compile-time active-chain capacity of the local build.
@@ -155,8 +158,8 @@ pub struct BuildLimits {
 ///
 /// const LIMITS: BuildLimits = BuildLimits {
 ///     utxo_unspent_bits: 32,
-///     snake_chain_length_max: 500,
-///     max_blocks: 600,
+///     snake_chain_length_max: 504,
+///     max_blocks: 604,
 ///     block_size_max: 2015,
 ///     node_count_max: 1000,
 ///     signature_scheme: 0,
@@ -175,14 +178,24 @@ pub const fn limits_are_expressible(limits: BuildLimits) -> bool {
 }
 
 /// The spacing `K` of the FR48 clean slots under the verification horizon
-/// `h`: a block at `s ≡ K − 1 (mod K)` must be clean (DEC-265, DEC-502).
-/// `K = ⌊h/2⌋` from `h = 6`, so a run's replays stop within `K` positions
-/// and a twin fact block one full run delays still lands while its producer
-/// holds the other twin, `s + K + 2 ≤ s + h` (FR58, DEC-506); below it the
-/// halved spacing would put block #1 on a slot, so `K = h`, and such a
-/// delayed fact block can miss the horizon (DEC-506's residual).
+/// `h`: a block at `s ≡ K − 1 (mod K)` must be clean (DEC-265, DEC-502,
+/// DEC-551). A run's replays stop at the next slot, where its approval
+/// evidence lands, and a due twin fact block waits behind due carry-forwards
+/// (FR51), which can be dense: a fact block held back by `r` back-to-back
+/// runs lands by `s + 1 + (r + 1)·K`, while its producer holds the other
+/// twin only up to `s + h` (FR58). `K = ⌊h/4⌋` from `h = 12`, so two runs
+/// always fit (`3K ≤ h − 1`; three at the default `h = 50`, `K = 12`);
+/// `K = ⌊h/2⌋` for `6 ≤ h < 12`, where `⌊h/4⌋` would fall below 3; below
+/// `h = 6` the halved spacing would put block #1 on a slot, so `K = h`, and
+/// a delayed fact block can miss the horizon there (DEC-506's residual).
 pub const fn clean_slot_spacing(h: u32) -> u32 {
-    if h >= 6 { h / 2 } else { h }
+    if h >= 12 {
+        h / 4
+    } else if h >= 6 {
+        h / 2
+    } else {
+        h
+    }
 }
 
 /// Whether a value one above `ceiling` is representable in `id`'s declared width.
@@ -547,7 +560,7 @@ const REGISTRY: [ParameterSpec; 33] = [
     spec_of(parameter::RETRY_INTERVAL_FOR_MISSING_PACKETS, 1, false, 60),
     spec_of(parameter::TX_MAXIMUM_RANDOM_DELAY, 2, false, 200),
     spec_of(parameter::BLOCK_FILL_THRESHOLD_PERCENT, 1, true, 80),
-    spec_of(parameter::ACTIVE_CHAIN_LENGTH, 4, false, 500),
+    spec_of(parameter::ACTIVE_CHAIN_LENGTH, 4, false, 504),
     spec_of(
         parameter::MEMPOOL_REPLENISHMENT_INTERVAL_MS,
         4,
@@ -1879,7 +1892,7 @@ fn check_build_limit(id: u8, declared: u64, limits: BuildLimits) -> Result<(), C
 /// - **16, `w + 2·h ≤ max_blocks`:** the window, the horizon and one competing
 ///   branch of depth `h` must fit the caller's block storage.
 /// - **21, `h ≥ 3` and `w mod K == 0`, `K` = [`clean_slot_spacing`]`(h)`
-///   (D8, DEC-265, DEC-502):** the clean-slot rule (every block at
+///   (D8, DEC-265, DEC-502, DEC-551):** the clean-slot rule (every block at
 ///   `s ≡ K − 1 (mod K)` is clean) needs the block a slot drops, `s − w`, to
 ///   be a slot itself, and genesis off the slots: block #1 is the chain-config
 ///   block (FR54), never clean, and at `K = 2` it would be a slot (at `K = 1`
