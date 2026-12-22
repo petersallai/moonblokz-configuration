@@ -42,8 +42,8 @@ enum Entry<'a> {
 /// wrapper below is what lets the rest say nothing about capacities at all.
 const TEST_LIMITS: BuildLimits = BuildLimits {
     utxo_unspent_bits: 256,
-    snake_chain_length_max: 500,
-    max_blocks: 600,
+    snake_chain_length_max: 504,
+    max_blocks: 604,
     block_size_max: MAX_BLOCK_SIZE as u32,
     node_count_max: 1000,
     signature_scheme: 0,
@@ -182,7 +182,7 @@ fn empty_override_set_resolves_every_default() {
     assert_eq!(config.parent_recovery_min_emit_interval_ms(), 10_000);
     assert_eq!(config.required_support(), 40);
     assert_eq!(config.block_fill_threshold_percent(), 80);
-    assert_eq!(config.active_chain_length(), 500);
+    assert_eq!(config.active_chain_length(), 504);
     assert_eq!(config.mempool_replenishment_interval_ms(), 500_000);
     assert_eq!(config.custodian_fee(), 1);
     assert_eq!(config.registration_price(), 100);
@@ -980,7 +980,7 @@ fn a_smaller_build_refuses_what_the_reference_build_accepts() {
 
     let long_window = frame(&[Entry::Literal(
         parameter::ACTIVE_CHAIN_LENGTH,
-        &200u32.to_le_bytes(),
+        &204u32.to_le_bytes(),
     )]);
     assert!(super::accept_content(long_window.as_slice(), TEST_LIMITS).is_ok());
     let short_window = BuildLimits {
@@ -1016,8 +1016,8 @@ fn an_absent_capacity_parameter_is_measured_by_its_default() {
     // A capacity exactly at a default holds it.
     let at_defaults = BuildLimits {
         utxo_unspent_bits: 32,
-        snake_chain_length_max: 500,
-        max_blocks: 600,
+        snake_chain_length_max: 504,
+        max_blocks: 604,
         block_size_max: 2015,
         node_count_max: 1000,
         signature_scheme: 0,
@@ -1038,11 +1038,11 @@ fn an_absent_capacity_parameter_is_measured_by_its_default() {
     // Declaring a value the build can hold is what such a build needs, and the
     // default it replaces is then not measured at all.
     let fits_both = frame(&[
-        Entry::Literal(parameter::ACTIVE_CHAIN_LENGTH, &450u32.to_le_bytes()),
+        Entry::Literal(parameter::ACTIVE_CHAIN_LENGTH, &456u32.to_le_bytes()),
         Entry::Literal(parameter::MAX_BLOCK_UTXO_OUTPUT, &31u16.to_le_bytes()),
     ]);
-    // `W = 450` (a multiple of the default `H = 50`, check 21) needs
-    // `450 + 2·50` blocks of storage.
+    // `W = 456` (a multiple of the default `H = 50`'s `K = 12`, check 21)
+    // needs `456 + 2·50` blocks of storage.
     let small_build = BuildLimits {
         utxo_unspent_bits: 31,
         snake_chain_length_max: 499,
@@ -1232,43 +1232,43 @@ fn verification_horizon_is_bounded_by_the_window_and_the_block_storage() {
     assert!(check_bound(parameter::VERIFICATION_HORIZON, 1).is_ok());
 
     // Check 15: `H < W` (DEC-207). The largest divisor below `W` holds; `H = W`
-    // does not.
-    assert!(super::accept_content(declared(Some(100), Some(50)).as_slice(), TEST_LIMITS).is_ok());
+    // does not (`K` divides `W` in each pair, check 21).
+    assert!(super::accept_content(declared(Some(96), Some(48)).as_slice(), TEST_LIMITS).is_ok());
     assert!(refused(
-        declared(Some(100), Some(100)).as_slice(),
+        declared(Some(96), Some(96)).as_slice(),
         TEST_LIMITS
     ));
-    // An absent `H` is measured by its default: 50 is not below a window of 50.
-    assert!(refused(declared(Some(50), None).as_slice(), TEST_LIMITS));
-    assert!(super::accept_content(declared(Some(100), None).as_slice(), TEST_LIMITS).is_ok());
+    // An absent `H` is measured by its default: 50 is not below a window of 48.
+    assert!(refused(declared(Some(48), None).as_slice(), TEST_LIMITS));
+    assert!(super::accept_content(declared(Some(120), None).as_slice(), TEST_LIMITS).is_ok());
 
     // Check 16: `W + 2·H ≤ max_blocks`, declared and absent alike. The defaults
-    // (500 + 2·50) fill the reference build exactly.
+    // (504 + 2·50) fill the reference build exactly.
     let one_short = BuildLimits {
-        max_blocks: 599,
+        max_blocks: 603,
         ..TEST_LIMITS
     };
     let empty = frame(&[]);
     assert!(super::accept_content(empty.as_slice(), TEST_LIMITS).is_ok());
     assert!(refused(empty.as_slice(), one_short));
     // Every pair below satisfies checks 15 and 21, so only check 16 decides.
-    let at_capacity = declared(Some(400), Some(100));
+    let at_capacity = declared(Some(504), Some(50));
     assert!(super::accept_content(at_capacity.as_slice(), TEST_LIMITS).is_ok());
-    let over_capacity = declared(Some(400), Some(200));
+    let over_capacity = declared(Some(504), Some(56));
     assert!(refused(over_capacity.as_slice(), TEST_LIMITS));
     assert!(refused(at_capacity.as_slice(), one_short));
-    assert!(super::accept_content(declared(Some(392), Some(98)).as_slice(), one_short).is_ok());
+    assert!(super::accept_content(declared(Some(480), Some(60)).as_slice(), one_short).is_ok());
 
     // Four bytes wide (DEC-227): a window above `u16` is accepted when the
     // build holds it, and read back unchanged.
     let wide_build = BuildLimits {
-        snake_chain_length_max: 70_000,
-        max_blocks: 70_100,
+        snake_chain_length_max: 70_008,
+        max_blocks: 70_108,
         ..TEST_LIMITS
     };
-    assert!(super::accept_content(declared(Some(70_000), Some(50)).as_slice(), wide_build).is_ok());
+    assert!(super::accept_content(declared(Some(70_008), Some(50)).as_slice(), wide_build).is_ok());
     assert!(refused(
-        declared(Some(70_000), Some(100)).as_slice(),
+        declared(Some(70_008), Some(96)).as_slice(),
         wide_build
     ));
 
@@ -1296,14 +1296,32 @@ fn the_slot_spacing_divides_the_window_and_the_horizon_is_at_least_three() {
         )
     };
     let declared = window_and_horizon;
-    // The defaults divide (`K = 25`, 500 mod 25 = 0), declared or absent.
+    // The defaults divide (`K = 12`, 504 mod 12 = 0, DEC-551), declared or
+    // absent.
     assert!(accept_content(frame(&[]).as_slice()).is_ok());
-    assert!(accept_content(declared(Some(500), Some(50)).as_slice()).is_ok());
-    assert!(accept_content(declared(Some(500), None).as_slice()).is_ok());
+    assert!(accept_content(declared(Some(504), Some(50)).as_slice()).is_ok());
+    assert!(accept_content(declared(Some(504), None).as_slice()).is_ok());
     assert!(accept_content(declared(None, Some(50)).as_slice()).is_ok());
-    // A non-divisor is refused, declared or by the default on either side.
-    assert!(refused(declared(Some(500), Some(30)).as_slice()));
-    assert!(refused(declared(None, Some(30)).as_slice()));
+    // A non-divisor is refused, declared or by the default on either side:
+    // the old default window 500 under `H = 50` (500 mod 12 = 8), `W = 512`
+    // under `H = 52` (`K = 13`, 512 mod 13 = 5), and `H = 20` (`K = 5`).
+    assert!(refused(declared(Some(500), Some(50)).as_slice()));
+    // `W = 512` needs a build above the reference one, so that check 21
+    // decides rather than the window's capacity.
+    let roomy = BuildLimits {
+        snake_chain_length_max: 1_000,
+        max_blocks: 1_200,
+        ..TEST_LIMITS
+    };
+    assert!(matches!(
+        super::accept_content(declared(Some(512), Some(52)).as_slice(), roomy),
+        Err(ChainConfigError::BoundViolation(
+            parameter::VERIFICATION_HORIZON
+        ))
+    ));
+    assert!(super::accept_content(declared(Some(520), Some(52)).as_slice(), roomy).is_ok());
+    assert!(refused(declared(Some(504), Some(20)).as_slice()));
+    assert!(refused(declared(None, Some(20)).as_slice()));
     assert!(refused(declared(Some(490), None).as_slice()));
     // `H = 1` makes every position a slot and `H = 2` makes block #1 (the
     // chain-config block, never clean) a slot; `H = 3` is the smallest horizon
@@ -1311,20 +1329,20 @@ fn the_slot_spacing_divides_the_window_and_the_horizon_is_at_least_three() {
     assert!(refused(declared(Some(12), Some(1)).as_slice()));
     assert!(refused(declared(Some(12), Some(2)).as_slice()));
     assert!(accept_content(declared(Some(12), Some(3)).as_slice()).is_ok());
-    // From `H = 6` the spacing is `⌊H/2⌋` (DEC-502): `K` must divide `W`,
-    // `H` need not. `H = 40` (`K = 20`) and `H = 7` (`K = 3`) divide neither
-    // window's `H` multiple yet are accepted; `H = 6` on `W = 14` (`K = 3`)
-    // is refused.
+    // `K` must divide `W`, `H` need not: `H = 40` (`K = 10`) and `H = 7`
+    // (`K = 3`) divide neither window yet are accepted; `H = 6` on `W = 14`
+    // (`K = 3`) is refused.
     assert!(accept_content(declared(Some(500), Some(40)).as_slice()).is_ok());
     assert!(accept_content(declared(Some(12), Some(7)).as_slice()).is_ok());
     assert!(refused(declared(Some(14), Some(6)).as_slice()));
 }
 
 #[test]
-fn the_slot_spacing_halves_the_horizon_from_six() {
-    // DEC-502, DEC-506: `K = H` below 6, where `⌊H/2⌋ ≤ 2` would put block #1
-    // on a slot; `⌊H/2⌋` from 6, where `K ≤ H − 3` lets a fact block one full
-    // run delays still land within `s + H`.
+fn the_slot_spacing_quarters_the_horizon_from_twelve() {
+    // DEC-502, DEC-506, DEC-551: `K = H` below 6, where `⌊H/2⌋ ≤ 2` would put
+    // block #1 on a slot; `⌊H/2⌋` for `6 ≤ H < 12`; `⌊H/4⌋` from 12, where a
+    // fact block two back-to-back runs delay still lands within `s + H`
+    // (`s + 1 + 3K ≤ s + H`). The band edges: 5 / 6, 11 / 12.
     for (h, k) in [
         (3, 3),
         (4, 4),
@@ -1332,14 +1350,22 @@ fn the_slot_spacing_halves_the_horizon_from_six() {
         (6, 3),
         (7, 3),
         (8, 4),
-        (50, 25),
-        (51, 25),
+        (11, 5),
+        (12, 3),
+        (15, 3),
+        (16, 4),
+        (50, 12),
+        (51, 12),
+        (52, 13),
     ] {
         assert_eq!(clean_slot_spacing(h), k, "H = {h}");
     }
-    for h in 6..=200 {
+    for h in 6..=400 {
         let k = clean_slot_spacing(h);
         assert!(k >= 3 && k <= h - 3, "H = {h}");
+        if h >= 12 {
+            assert!(3 * k < h, "H = {h}: two runs fit (s + 1 + 3K ≤ s + H)");
+        }
     }
 }
 
