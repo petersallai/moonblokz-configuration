@@ -81,10 +81,13 @@ use moonblokz_vm::{Fuel, HOST_READ_CHAIN_INFO, HOST_RESOLVE_CONFIG, Vm, VmHost, 
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(Debug))]
 pub struct BuildLimits {
-    /// Per-block UTXO spent-bit width of the local build.
+    /// Per-block UTXO-output capacity of the local build: its spent-bit width,
+    /// capped at 255, the most outputs one complex transaction (FR51's
+    /// carry-forward) holds (DEC-552).
     ///
     /// A chain declaring `max_block_utxo_output` above this cannot be represented
-    /// by the local node's cache, so the acceptance pass rejects it (FR8).
+    /// by the local node's cache, or its carry-forwards could not be built, so
+    /// the acceptance pass rejects it (FR8).
     pub utxo_unspent_bits: u16,
 
     /// Compile-time active-chain capacity of the local build.
