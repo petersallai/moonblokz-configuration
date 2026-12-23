@@ -58,7 +58,7 @@ use moonblokz_vm_asm::assemble;
 const REFERENCE_BUILD_LIMITS: BuildLimits = BuildLimits {
     utxo_unspent_bits: 32,
     snake_chain_length_max: 504,
-    max_blocks: 604,
+    max_blocks: 654,
     block_size_max: 2015,
     node_count_max: 1000,
     // The scheme this encoder was built for: it founds chains of that scheme only.

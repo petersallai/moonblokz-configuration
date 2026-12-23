@@ -43,7 +43,7 @@ enum Entry<'a> {
 const TEST_LIMITS: BuildLimits = BuildLimits {
     utxo_unspent_bits: 256,
     snake_chain_length_max: 504,
-    max_blocks: 604,
+    max_blocks: 654,
     block_size_max: MAX_BLOCK_SIZE as u32,
     node_count_max: 1000,
     signature_scheme: 0,
@@ -1013,7 +1013,8 @@ fn an_absent_capacity_parameter_is_measured_by_its_default() {
             parameter::ACTIVE_CHAIN_LENGTH
         ))
     ));
-    // A capacity exactly at a default holds it.
+    // A capacity exactly at a default holds it (`W + 2·H` = 604, below the
+    // reference build's 654).
     let at_defaults = BuildLimits {
         utxo_unspent_bits: 32,
         snake_chain_length_max: 504,
@@ -1243,19 +1244,24 @@ fn verification_horizon_is_bounded_by_the_window_and_the_block_storage() {
     assert!(super::accept_content(declared(Some(120), None).as_slice(), TEST_LIMITS).is_ok());
 
     // Check 16: `W + 2·H ≤ max_blocks`, declared and absent alike. The defaults
-    // (504 + 2·50) fill the reference build exactly.
+    // (504 + 2·50) fill a build of 604 blocks exactly; the reference build has
+    // more (`W + 3·H`, DEC-560).
+    let exact = BuildLimits {
+        max_blocks: 604,
+        ..TEST_LIMITS
+    };
     let one_short = BuildLimits {
         max_blocks: 603,
         ..TEST_LIMITS
     };
     let empty = frame(&[]);
-    assert!(super::accept_content(empty.as_slice(), TEST_LIMITS).is_ok());
+    assert!(super::accept_content(empty.as_slice(), exact).is_ok());
     assert!(refused(empty.as_slice(), one_short));
     // Every pair below satisfies checks 15 and 21, so only check 16 decides.
     let at_capacity = declared(Some(504), Some(50));
-    assert!(super::accept_content(at_capacity.as_slice(), TEST_LIMITS).is_ok());
+    assert!(super::accept_content(at_capacity.as_slice(), exact).is_ok());
     let over_capacity = declared(Some(504), Some(56));
-    assert!(refused(over_capacity.as_slice(), TEST_LIMITS));
+    assert!(refused(over_capacity.as_slice(), exact));
     assert!(refused(at_capacity.as_slice(), one_short));
     assert!(super::accept_content(declared(Some(480), Some(60)).as_slice(), one_short).is_ok());
 
