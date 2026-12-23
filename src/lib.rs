@@ -159,7 +159,7 @@ pub struct BuildLimits {
 /// const LIMITS: BuildLimits = BuildLimits {
 ///     utxo_unspent_bits: 32,
 ///     snake_chain_length_max: 504,
-///     max_blocks: 604,
+///     max_blocks: 654,
 ///     block_size_max: 2015,
 ///     node_count_max: 1000,
 ///     signature_scheme: 0,
