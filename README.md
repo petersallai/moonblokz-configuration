@@ -1,3 +1,5 @@
+> **This repository has moved.** MoonBlokz is developed in one repository now: [moonblokz/moonblokz](https://github.com/moonblokz/moonblokz). The content of this one is in [`crates/moonblokz-configuration`](https://github.com/moonblokz/moonblokz/tree/main/crates/moonblokz-configuration), with its history. This copy is archived and no longer changes.
+
 # moonblokz-configuration
 
 Chain-configuration module for MoonBlokz — the parameter registry, the code-baked defaults, the resolution model, content acceptance and the FR8 commitment state (FR56).
